@@ -1,0 +1,1841 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Worship Cue & Click | Professional Live Worship</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+  <style>
+    .sortable-ghost { opacity: 0.3; background-color: #3b82f6; }
+    .pulse-glow { animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    button, input, select { touch-action: manipulation; }
+    @media (max-width: 700px) {
+      body { padding-bottom: env(safe-area-inset-bottom); }
+      header { position: relative !important; }
+      button { min-height: 44px; }
+      input, select { font-size: 16px; }
+      #importCuesBtn { white-space: nowrap; }
+    }
+
+
+    :root { color-scheme: dark; }
+    body { background: #070d19; }
+    button { min-height: 34px; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid #38bdf8; outline-offset: 2px;
+    }
+    .panel { box-shadow: 0 12px 32px rgba(0,0,0,.18); }
+    #timelineContainer > div, #songListContainer > div { transition: border-color .15s, background .15s; }
+    @media (max-width: 767px) {
+      header { position: relative !important; }
+      #timelineContainer, #songListContainer { max-height: none !important; }
+      #displaySection { min-width: 92px; text-align: center; }
+      #displayCue { min-width: 100px; }
+    }
+    @media (min-width: 768px) {
+      main > div { min-height: 520px; }
+    }
+
+  </style>
+
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#101827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Worship Cue">
+
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans flex flex-col select-none">
+
+  <!-- Header Bar -->
+  <header class="bg-slate-800 border-b border-slate-700 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 sticky top-0 z-30 shadow-md">
+    <button id="openStageViewBtn" onclick="openStageView()" class="bg-slate-700 hover:bg-slate-600 border border-slate-500 text-slate-100 font-bold text-xs px-3 py-2 rounded-lg">🎤 Stage View</button>
+
+    <div class="flex items-center gap-3">
+      <span class="text-3xl">🎵</span>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold text-white tracking-wide flex items-center gap-2">
+          Worship Cue & Click
+          <span id="loadStatusBadge" class="text-[10px] bg-amber-950 text-amber-300 border border-amber-600 px-2 py-0.5 rounded-full font-normal">กำลังโหลดเสียง...</span>
+          <button id="importCuesBtn" type="button" class="text-[11px] font-semibold bg-sky-600 hover:bg-sky-500 text-white px-3 py-2 rounded-lg min-h-[40px]">นำเข้าไฟล์เสียง</button>
+          <input id="cueFilesInput" type="file" accept=".wav,audio/wav,audio/x-wav" multiple hidden>
+
+          <span id="wakeLockBadge" class="hidden text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-600 px-2 py-0.5 rounded-full font-normal">🔒 จอสว่าง</span>
+        </h1>
+        <p class="text-[11px] text-slate-400">PRO LIVE WORSHIP CONTROL • CUE • CLICK • PAD</p>
+      </div>
+    </div>
+
+    <!-- ส่วนตั้งค่าหลัก และปุ่มแชร์ลิงก์ -->
+    <div class="flex items-center gap-2 flex-wrap text-xs">
+      
+      <!-- BPM & Tap พร้อมระบบล็อก -->
+      <div class="flex items-center gap-1 bg-slate-700/60 p-1 rounded-lg border border-slate-600">
+        <label class="text-slate-300 ml-1 font-medium">BPM:</label>
+        <input id="bpmInput" type="number" min="40" max="220" value="72" class="w-14 bg-slate-800 text-center font-bold text-amber-400 rounded px-1 py-1.5 border border-slate-600 focus:outline-none text-sm transition">
+        <button id="tapTempoBtn" class="bg-indigo-600 active:bg-indigo-700 text-white font-bold px-3 py-1.5 rounded-lg transition active:scale-95 shadow">
+          TAP
+        </button>
+        <button id="lockTapBtn" onclick="toggleLockTempo()" class="px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-300 font-bold transition flex items-center gap-1" title="ล็อก/ปลดล็อก">
+          <span id="lockIcon">🔓</span>
+          <span id="lockText" class="text-[10px] hidden sm:inline">ปลดล็อก</span>
+        </button>
+      </div>
+
+      <!-- Time Signature -->
+      <div class="flex items-center bg-slate-700/60 px-2.5 py-1.5 rounded-lg border border-slate-600">
+        <label class="text-slate-300 mr-1 font-medium">Time:</label>
+        <select id="timeSignatureSelect" class="bg-slate-800 text-white font-semibold rounded px-1.5 py-1 border border-slate-600 focus:outline-none">
+          <option value="4/4" selected>4/4</option>
+          <option value="6/8">6/8</option>
+          <option value="3/4">3/4</option>
+        </select>
+      </div>
+
+      <!-- Pre-Count -->
+      <div class="flex items-center bg-slate-700/60 px-2.5 py-1.5 rounded-lg border border-slate-600">
+        <label class="text-slate-300 mr-1 font-medium">นับนำ:</label>
+        <select id="preCountSelect" class="bg-slate-800 text-amber-300 font-semibold rounded px-1.5 py-1 border border-slate-600 focus:outline-none">
+          <option value="1" selected>1 ห้อง</option>
+          <option value="2">2 ห้อง</option>
+          <option value="0">ไม่นับนำ</option>
+        </select>
+      </div>
+
+      <!-- Pad Controls -->
+      <div class="flex items-center gap-1 bg-amber-950/40 border border-amber-600/50 p-1 rounded-lg">
+        <span class="text-amber-400 font-bold ml-1">🎹 Pad:</span>
+        <select id="padKeySelect" class="bg-slate-800 text-amber-300 font-bold rounded px-1.5 py-1 border border-slate-600 text-xs">
+          <option value="C">C</option>
+          <option value="C#">C#</option>
+          <option value="D">D</option>
+          <option value="Eb">Eb</option>
+          <option value="E">E</option>
+          <option value="F">F</option>
+          <option value="F#">F#</option>
+          <option value="G">G</option>
+          <option value="Ab">Ab</option>
+          <option value="A">A</option>
+          <option value="Bb">Bb</option>
+          <option value="B">B</option>
+        </select>
+        <button id="togglePadBtn" onclick="togglePadSynth()" class="bg-slate-700 active:bg-slate-600 text-slate-200 px-2.5 py-1 rounded font-bold transition">
+          เปิด Pad
+        </button>
+      </div>
+
+      <!-- Volume Controls -->
+      <div class="flex items-center gap-2 bg-slate-700/40 px-2.5 py-1.5 rounded-lg border border-slate-600">
+        <div class="flex items-center gap-1">
+          <span class="text-[10px] text-slate-400">Click:</span>
+          <input type="range" id="clickVolumeSlider" min="0" max="1" step="0.05" value="0.8" class="w-12 h-1 accent-amber-400 cursor-pointer">
+        </div>
+        <div class="flex items-center gap-1">
+          <span class="text-[10px] text-slate-400">Cue Vol:</span>
+          <input type="range" id="cueVolumeSlider" min="0" max="1" step="0.05" value="1.0" class="w-12 h-1 accent-sky-400 cursor-pointer">
+        </div>
+      </div>
+
+      <!-- IEM Pan -->
+      <label class="flex items-center gap-1 cursor-pointer bg-slate-700/40 px-2.5 py-1.5 rounded-lg border border-slate-600 select-none">
+        <input type="checkbox" id="splitIEMCheckbox" class="w-4 h-4 accent-amber-500 rounded" checked>
+        <span class="text-slate-300 font-medium">IEM Pan</span>
+      </label>
+
+      <!-- ปุ่มแชร์ลิงก์ Setlist ประจำสัปดาห์ -->
+      <button onclick="shareSetlistURL()" class="bg-indigo-600 active:bg-indigo-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 shadow-lg transition">
+        <span>🔗</span> แชร์ Setlist
+      </button>
+
+      <!-- Render WAV -->
+      <button id="renderWavBtn" onclick="renderAudioWAVWithVoice()" class="bg-cyan-700 active:bg-cyan-600 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 shadow-lg transition">
+        <span>💾</span> Export WAV
+      </button>
+
+    </div>
+  </header>
+
+  <!-- หน้าจอสถานะ Realtime & ตัวจับเวลา (Song & Total Timers) -->
+  <section class="bg-slate-950 px-4 sm:px-6 py-3 border-b border-slate-800 flex items-center justify-between text-xs sm:text-sm flex-wrap gap-3">
+    <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+      <span class="text-slate-400">Section:</span>
+      <span id="displaySection" class="font-bold text-amber-400 bg-amber-950/60 px-3 py-1.5 rounded-lg border border-amber-800/80 font-mono text-base sm:text-lg">-</span>
+      <span class="text-slate-400">Bar:</span>
+      <span id="displayBar" class="font-bold text-white bg-slate-800 px-3 py-1.5 rounded-lg font-mono text-base sm:text-lg">0 / 0</span>
+      <span id="repeatActiveTag" class="hidden text-xs bg-rose-600 text-white font-bold px-2.5 py-1 rounded-full pulse-glow">🔁 วนท่อนเดิม</span>
+      <span id="jumpActiveTag" class="hidden text-xs bg-cyan-600 text-white font-bold px-2.5 py-1 rounded-full pulse-glow">👉 เตรียมโดดท่อน</span>
+      <span id="holdClickBanner" class="hidden text-xs bg-purple-600 text-white font-bold px-2.5 py-1 rounded-full pulse-glow">⏸ คลิกวนค้าง</span>
+      <span id="fpBanner" class="hidden text-xs bg-amber-500 text-slate-950 font-black px-2.5 py-1 rounded-full pulse-glow">🕊️ FREE PRAISE</span>
+    </div>
+
+    <!-- ตัวจับเวลาเพลง & รวมทั้งรอบ -->
+    <div class="flex items-center gap-3 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl font-mono text-xs">
+      <div class="flex items-center gap-1">
+        <span class="text-slate-400">Song:</span>
+        <span id="songTimerDisplay" class="font-bold text-amber-400 text-sm">00:00</span>
+      </div>
+      <span class="text-slate-600">|</span>
+      <div class="flex items-center gap-1">
+        <span class="text-slate-400">Total:</span>
+        <span id="totalTimerDisplay" class="font-bold text-sky-400 text-sm">00:00</span>
+      </div>
+    </div>
+
+    <!-- บีต 1-4 -->
+    <div class="flex items-center gap-2">
+      <span class="text-slate-400 mr-1 text-xs">Beat:</span>
+      <div id="beat1" class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-500 font-mono text-base">1</div>
+      <div id="beat2" class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-500 font-mono text-base">2</div>
+      <div id="beat3" class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-500 font-mono text-base">3</div>
+      <div id="beat4" class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-500 font-mono text-base">4</div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <span class="text-slate-400 text-xs">คิวเสียงไทย:</span>
+      <span id="displayCue" class="font-mono bg-slate-800 text-sky-400 px-4 py-1.5 rounded-lg border border-slate-700 min-w-[120px] text-center font-bold text-sm sm:text-base">-</span>
+    </div>
+  </section>
+
+  <!-- ปุ่ม Action หน้าเวที -->
+  <section class="bg-slate-950/80 px-4 py-2.5 border-b border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-2">
+    <button id="playBtn" class="bg-emerald-600 active:bg-emerald-500 text-white font-black py-3 rounded-xl flex items-center justify-center gap-2 shadow-lg transition active:scale-95 text-sm sm:text-base">
+      <span class="text-lg">▶</span> เริ่มเล่น (Space)
+    </button>
+    <button id="stopBtn" class="bg-rose-700 active:bg-rose-600 text-white font-black py-3 rounded-xl flex items-center justify-center gap-2 shadow-lg transition active:scale-95 text-sm sm:text-base">
+      <span class="text-lg">⏹</span> หยุด
+    </button>
+    <button id="repeatSectionBtn" onclick="toggleRepeatSection()" class="bg-slate-700 active:bg-slate-600 text-amber-300 font-bold py-3 rounded-xl border border-slate-600 flex items-center justify-center gap-2 transition active:scale-95 text-xs sm:text-sm shadow">
+      <span class="text-base">🔁</span> วนท่อนเดิม (R)
+    </button>
+    <button id="triggerNextSongBtn" onclick="triggerNextSongAction()" class="bg-indigo-900/80 active:bg-indigo-700 text-indigo-100 font-bold py-3 rounded-xl border border-indigo-500/80 flex items-center justify-center gap-2 transition active:scale-95 text-xs sm:text-sm shadow">
+      <span class="text-base">⏭</span> ส่งเข้าเพลงถัดไป
+    </button>
+  </section>
+
+  <!-- แผง Free Praise -->
+  <div id="freePraiseControlPanel" class="bg-indigo-950/60 border-b border-indigo-800/60 px-4 sm:px-6 py-2 flex items-center justify-between flex-wrap gap-2 text-xs">
+    <div class="flex items-center gap-2">
+      <button id="toggleFpBtn" onclick="toggleFreePraiseMode()" class="bg-slate-700 active:bg-slate-600 text-slate-200 font-bold px-4 py-2 rounded-lg border border-slate-500 flex items-center gap-1.5 transition text-xs sm:text-sm active:scale-95">
+        <span>🕊️</span> เปิด Free Praise (F)
+      </button>
+      <span class="text-slate-400 hidden sm:inline">คลิกจะวนลูปต่อเนื่องเพื่อให้นมัสการอิสระ</span>
+    </div>
+
+    <div id="fpExitControls" class="hidden items-center gap-2 flex-wrap">
+      <span class="text-amber-300 font-bold">ส่งออกจาก Free เข้าท่อน:</span>
+      <div id="fpTargetButtons" class="flex items-center gap-1.5 flex-wrap"></div>
+    </div>
+  </div>
+
+  <!-- Workspace 3 Columns -->
+  <main class="flex-1 grid grid-cols-1 md:grid-cols-12 gap-4 p-4">
+    <!-- Setlist (คอลัมน์ซ้าย) พร้อมระบบคลังเพลงและเซฟไฟล์ -->
+    <div class="md:col-span-4 bg-slate-800/80 rounded-xl p-4 border border-slate-700 flex flex-col">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-bold text-xs text-slate-200 flex items-center gap-1.5">
+          <span>📋</span> รายการเพลง (Setlist)
+        </h2>
+        <div class="flex items-center gap-1">
+          <button onclick="addNewSong()" class="text-[11px] bg-indigo-600 active:bg-indigo-500 text-white font-medium px-2 py-1 rounded transition">+ เพลงใหม่</button>
+          <button onclick="openSongLibraryModal()" class="text-[11px] bg-amber-600 active:bg-amber-500 text-white font-medium px-2 py-1 rounded transition shadow">📚 คลังเพลง</button>
+        </div>
+      </div>
+
+      <!-- แถบเครื่องมือจัดการไฟล์กลาง -->
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-2 mb-2 text-[10px]">
+        <div class="flex items-center gap-1">
+          <button onclick="exportCurrentSongJSON()" class="bg-slate-700 active:bg-slate-600 text-slate-300 px-2 py-0.5 rounded border border-slate-600" title="เซฟเพลงที่เลือกเก็บไว้เป็นไฟล์เดี่ยว">💾 เซฟเพลงนี้</button>
+          <button onclick="saveCurrentSongToLibrary()" class="bg-slate-700 active:bg-slate-600 text-amber-300 px-2 py-0.5 rounded border border-slate-600" title="เพิ่มเพลงที่เลือกเข้าคลังเพลงถาวร">+ เก็บเข้าคลัง</button>
+        </div>
+        <div class="flex items-center gap-1">
+          <button onclick="exportSetlistJSON()" class="bg-slate-700 active:bg-slate-600 text-slate-300 px-2 py-0.5 rounded border border-slate-600">Export ลิสต์</button>
+          <button onclick="triggerImportJSON()" class="bg-slate-700 active:bg-slate-600 text-slate-300 px-2 py-0.5 rounded border border-slate-600">Import</button>
+          <input type="file" id="importFileInput" class="hidden" accept=".json" onchange="importJSON(event)">
+        </div>
+      </div>
+
+      <div id="songListContainer" class="flex-1 space-y-2 overflow-y-auto max-h-[500px] pr-1"></div>
+    </div>
+
+    <!-- Sections Palettes (คอลัมน์กลาง) -->
+    <div class="md:col-span-4 bg-slate-800/80 rounded-xl p-4 border border-slate-700 flex flex-col gap-4">
+      <div>
+        <h2 class="font-bold text-xs text-slate-200 mb-2">🏷️ Sections (แตะเพิ่มลงไทม์ไลน์)</h2>
+        <div class="grid grid-cols-3 gap-1.5 text-xs font-semibold">
+          <button onclick="addSection('Intro', 4)" class="bg-slate-700 active:bg-slate-600 text-left p-2 rounded border border-slate-600 text-white transition active:scale-95">Intro (4)</button>
+          <button onclick="addSection('Verse 1', 8)" class="bg-blue-900/60 active:bg-blue-800 text-left p-2 rounded border border-blue-700 text-blue-200 transition active:scale-95">Verse 1 (8)</button>
+          <button onclick="addSection('Verse 2', 8)" class="bg-blue-900/60 active:bg-blue-800 text-left p-2 rounded border border-blue-700 text-blue-200 transition active:scale-95">Verse 2 (8)</button>
+          <button onclick="addSection('Verse 3', 8)" class="bg-blue-900/60 active:bg-blue-800 text-left p-2 rounded border border-blue-700 text-blue-200 transition active:scale-95">Verse 3 (8)</button>
+          <button onclick="addSection('Verse 4', 8)" class="bg-blue-900/60 active:bg-blue-800 text-left p-2 rounded border border-blue-700 text-blue-200 transition active:scale-95">Verse 4 (8)</button>
+          <button onclick="addSection('Verse 5', 8)" class="bg-blue-900/60 active:bg-blue-800 text-left p-2 rounded border border-blue-700 text-blue-200 transition active:scale-95">Verse 5 (8)</button>
+          <button onclick="addSection('Verse 6', 8)" class="bg-blue-900/60 active:bg-blue-800 text-left p-2 rounded border border-blue-700 text-blue-200 transition active:scale-95">Verse 6 (8)</button>
+          <button onclick="addSection('Pre-Chorus', 4)" class="bg-cyan-900/60 active:bg-cyan-800 text-left p-2 rounded border border-cyan-700 text-cyan-200 transition active:scale-95">Pre-Chorus (4)</button>
+          <button onclick="addSection('Chorus', 8)" class="bg-amber-900/60 active:bg-amber-800 text-left p-2 rounded border border-amber-700 text-amber-200 transition active:scale-95">Chorus (8)</button>
+          <button onclick="addSection('Bridge', 8)" class="bg-purple-900/60 active:bg-purple-800 text-left p-2 rounded border border-purple-700 text-purple-200 transition active:scale-95">Bridge (8)</button>
+          <button onclick="addSection('Interlude', 4)" class="bg-emerald-900/60 active:bg-emerald-800 text-left p-2 rounded border border-emerald-700 text-emerald-200 transition active:scale-95">Interlude (4)</button>
+          <button onclick="addSection('Instrumental', 4)" class="bg-emerald-950/80 active:bg-emerald-800 text-left p-2 rounded border border-emerald-600 text-emerald-300 transition active:scale-95">Inst. (4)</button>
+          <button onclick="addSection('Solo', 4)" class="bg-orange-950/80 active:bg-orange-800 text-left p-2 rounded border border-orange-600 text-orange-300 transition active:scale-95">Solo (4)</button>
+          <button onclick="addSection('Tag', 2)" class="bg-teal-950/80 active:bg-teal-800 text-left p-2 rounded border border-teal-600 text-teal-300 transition active:scale-95">Tag (2)</button>
+          <button onclick="addSection('Outro', 4)" class="bg-fuchsia-900/60 active:bg-fuchsia-800 text-left p-2 rounded border border-fuchsia-700 text-fuchsia-200 transition active:scale-95">Outro (4)</button>
+          <button onclick="addSection('Ending', 4)" class="bg-rose-900/60 active:bg-rose-800 text-left p-2 rounded border border-rose-700 text-rose-200 transition active:scale-95">Ending (4)</button>
+        </div>
+      </div>
+
+      <div class="border-t border-slate-700 pt-3">
+        <h2 class="font-bold text-xs text-slate-200 mb-1">⚡ Dynamic Cues (บีตที่ 2)</h2>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="bg-amber-950/60 border border-amber-600/60 p-2 rounded-lg text-amber-300 font-medium">🔥 All In (พร้อมกัน)</div>
+          <div class="bg-blue-950/60 border border-blue-600/60 p-2 rounded-lg text-blue-300 font-medium">📈 Build Up</div>
+          <div class="bg-teal-950/60 border border-teal-600/60 p-2 rounded-lg text-teal-300 font-medium">💧 Down (เบาลง)</div>
+          <div class="bg-purple-950/60 border border-purple-600/60 p-2 rounded-lg text-purple-300 font-medium">🔁 Repeat (วนซ้ำ)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Timeline (คอลัมน์ขวา) พร้อมปุ่ม Jump to Section -->
+    <div class="md:col-span-4 bg-slate-800/80 rounded-xl p-4 border border-slate-700 flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <h2 class="font-bold text-xs text-slate-200">🎼 Timeline</h2>
+          <span id="currentSongTitleHeader" class="text-xs bg-slate-700 text-amber-400 px-2 py-0.5 rounded font-bold font-mono"></span>
+        </div>
+        <span class="text-[11px] text-slate-400">ลากสลับ / กดโดดท่อนได้</span>
+      </div>
+      <div id="timelineContainer" class="flex-1 space-y-2 overflow-y-auto max-h-[500px] pr-1"></div>
+    </div>
+  </main>
+
+  <!-- Modal หน้าต่างคลังเพลงกลาง (Song Library Modal) -->
+  <div id="songLibraryModal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl">
+      <div class="p-4 border-b border-slate-700 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">📚</span>
+          <h3 class="font-bold text-base text-white">คลังเพลงส่วนกลาง (Master Song Library)</h3>
+        </div>
+        <button onclick="closeSongLibraryModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+
+      <div class="p-4 border-b border-slate-700/60 flex items-center justify-between gap-3">
+        <input type="text" id="librarySearchInput" oninput="renderLibrarySongs()" placeholder="🔍 ค้นหาชื่อเพลงในคลัง..." class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white flex-1 focus:outline-none">
+        <button onclick="exportLibraryJSON()" class="text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-600">💾 สำรองคลังเพลง</button>
+      </div>
+
+      <div id="librarySongList" class="p-4 overflow-y-auto flex-1 space-y-2"></div>
+
+      <div class="p-3 border-t border-slate-700 bg-slate-800/60 flex justify-end">
+        <button onclick="closeSongLibraryModal()" class="text-xs bg-slate-700 hover:bg-slate-600 text-slate-300 px-4 py-2 rounded-lg">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Audio cue map: วางไฟล์ WAV ไว้ในโฟลเดอร์ cues/ ---
+    const cueAudioMap = {
+      "Intro": "cues/intro.wav",
+      "Verse 1": "cues/verse1.wav",
+      "Verse 2": "cues/verse2.wav",
+      "Verse 3": "cues/verse3.wav",
+      "Verse 4": "cues/verse4.wav",
+      "Verse 5": "cues/verse5.wav",
+      "Verse 6": "cues/verse6.wav",
+      "Pre-Chorus": "cues/prechorus.wav",
+      "Chorus": "cues/chorus.wav",
+      "Bridge": "cues/bridge.wav",
+      "Interlude": "cues/interlude.wav",
+      "Instrumental": "cues/instrumental.wav",
+      "Solo": "cues/solo.wav",
+      "Tag": "cues/tag.wav",
+      "Outro": "cues/outro.wav",
+      "Ending": "cues/ending.wav",
+      "1": "cues/1.wav",
+      "2": "cues/2.wav",
+      "3": "cues/3.wav",
+      "4": "cues/4.wav",
+      "พร้อมกัน": "cues/all_in.wav",
+      "Build Up": "cues/buildup.wav",
+      "เบาลง": "cues/down.wav",
+      "วนซ้ำ": "cues/repeat.wav",
+      "จบเพลง": "cues/song_end.wav"
+    };
+
+    const cueDisplayNames = {
+      "Intro": "อินโทร", "Verse 1": "เวิร์ส 1", "Verse 2": "เวิร์ส 2", "Verse 3": "เวิร์ส 3",
+      "Verse 4": "เวิร์ส 4", "Verse 5": "เวิร์ส 5", "Verse 6": "เวิร์ส 6", "Pre-Chorus": "ปรีคอรัส",
+      "Chorus": "คอรัส", "Bridge": "บริดจ์", "Interlude": "ท่อนส่ง", "Instrumental": "ดนตรี",
+      "Solo": "โซโล่", "Tag": "แท็ก", "Outro": "เอาต์โทร", "Ending": "ท่อนจบ",
+      "พร้อมกัน": "พร้อมกัน", "Build Up": "บิวด์อัพ", "เบาลง": "เบาลง", "วนซ้ำ": "วนซ้ำ",
+      "จบเพลง": "จบเพลง", "1": "หนึ่ง", "2": "สอง", "3": "สาม", "4": "สี่"
+    };
+
+    const cueBuffers = {};
+    let isCuesLoaded = false;
+    let isLoadingInProgress = false;
+
+    const keyFrequencies = {
+      "C": [130.81, 196.00, 261.63], "C#": [138.59, 207.65, 277.18], "D": [146.83, 220.00, 293.66],
+      "Eb": [155.56, 233.08, 311.13], "E": [164.81, 246.94, 329.63], "F": [174.61, 261.63, 349.23],
+      "F#": [185.00, 277.18, 369.99], "G": [196.00, 293.66, 392.00], "Ab": [207.65, 311.13, 415.30],
+      "A": [220.00, 330.00, 440.00], "Bb": [233.08, 349.23, 466.16], "B": [246.94, 369.99, 493.88]
+    };
+
+    const defaultSetlist = [
+      {
+        id: "song_1",
+        title: "Way Maker",
+        bpm: 68,
+        timeSignature: "4/4",
+        padKey: "E",
+        transitionMode: "hold_click",
+        sections: [
+          { id: "s1", name: "Intro", bars: 4, dynamicCue: "" },
+          { id: "s2", name: "Verse 1", bars: 8, dynamicCue: "" },
+          { id: "s3", name: "Chorus", bars: 8, dynamicCue: "พร้อมกัน" },
+          { id: "s4", name: "Outro", bars: 4, dynamicCue: "" },
+          { id: "s5", name: "Ending", bars: 4, dynamicCue: "" }
+        ]
+      },
+      {
+        id: "song_2",
+        title: "พระเจ้ายิ่งใหญ่ (Goodness of God)",
+        bpm: 72,
+        timeSignature: "4/4",
+        padKey: "G",
+        transitionMode: "stop",
+        sections: [
+          { id: "s6", name: "Intro", bars: 4, dynamicCue: "" },
+          { id: "s7", name: "Verse 1", bars: 8, dynamicCue: "" },
+          { id: "s8", name: "Chorus", bars: 8, dynamicCue: "Build Up" },
+          { id: "s9", name: "Ending", bars: 4, dynamicCue: "" }
+        ]
+      }
+    ];
+
+    // --- ตรวจสอบการโหลดข้อมูลผ่าน URL Parameters (แชร์ Setlist สัปดาห์นี้) ---
+    let setlist = [];
+    const urlParams = new URLSearchParams(window.location.search);
+    const sharedData = urlParams.get('setlist');
+
+    if (sharedData) {
+      try {
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(sharedData))));
+        if (Array.isArray(decoded) && decoded.length > 0) {
+          setlist = decoded;
+          localStorage.setItem('worship_cue_setlist_master_v1', JSON.stringify(setlist));
+          history.replaceState(null, '', window.location.pathname);
+        }
+      } catch(e) {
+        console.error('ถอดรหัส URL ลิสต์เพลงผิดพลาด', e);
+      }
+    }
+
+    if (!setlist.length) {
+      try {
+        const saved = localStorage.getItem('worship_cue_setlist_master_v1');
+        setlist = saved ? JSON.parse(saved) : defaultSetlist;
+      } catch(e) {
+        setlist = defaultSetlist;
+      }
+    }
+
+    // โหลดคลังเพลงส่วนกลาง (Master Library)
+    let songLibrary = [];
+    try {
+      const savedLib = localStorage.getItem('worship_cue_library_v1');
+      songLibrary = savedLib ? JSON.parse(savedLib) : JSON.parse(JSON.stringify(defaultSetlist));
+    } catch(e) {
+      songLibrary = JSON.parse(JSON.stringify(defaultSetlist));
+    }
+
+    let currentSongIndex = 0;
+    function saveToStorage() {
+      try {
+        localStorage.setItem('worship_cue_setlist_master_v1', JSON.stringify(setlist));
+      } catch(e) {}
+    }
+
+    function saveLibraryToStorage() {
+      try {
+        localStorage.setItem('worship_cue_library_v1', JSON.stringify(songLibrary));
+      } catch(e) {}
+    }
+
+    let audioCtx = null;
+    let isPlaying = false;
+    let isPreCounting = false;
+    let preCountBarsRemaining = 0;
+    let isFreePraise = false;
+    let isHoldingClick = false;
+    let isRepeatCurrentQueued = false;
+    let isNextSongQueued = false;
+    let queuedNextSectionIndex = null;
+    let timerID = null;
+
+    let currentSectionIdx = 0;
+    let currentBar = 1;
+    let currentBeat = 1;
+
+    // 6/8 is represented as six eighth-note clicks per bar in this controller.
+    function getBeatsPerBar(song = setlist[currentSongIndex]) {
+      const meter = song?.timeSignature || document.getElementById('timeSignatureSelect')?.value || '4/4';
+      return meter === '3/4' ? 3 : meter === '6/8' ? 6 : 4;
+    }
+
+    function ensureBeatIndicators() {
+      const beat4 = document.getElementById('beat4');
+      const host = beat4?.parentElement;
+      if (!host) return;
+      for (let i = 5; i <= 6; i++) {
+        if (!document.getElementById(`beat${i}`)) {
+          const el = document.createElement('div');
+          el.id = `beat${i}`;
+          el.className = 'hidden w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-500 font-mono text-base';
+          el.textContent = String(i);
+          host.appendChild(el);
+        }
+      }
+      const count = getBeatsPerBar();
+      for (let i = 1; i <= 6; i++) {
+        const el = document.getElementById(`beat${i}`);
+        if (el) el.classList.toggle('hidden', i > count);
+      }
+    }
+    let nextNoteTime = 0.0;
+    const lookaheadMs = 25.0;
+    const scheduleAheadSec = 0.15;
+
+    let isPadPlaying = false;
+    let padOscillators = [];
+    let padGainNode = null;
+    let isTempoLocked = false;
+    let wakeLockSentinel = null;
+
+    // ระบบจับเวลา (Timers)
+    let songSeconds = 0;
+    let totalSeconds = 0;
+    let clockInterval = null;
+
+    function startClocks() {
+      if (clockInterval) clearInterval(clockInterval);
+      clockInterval = setInterval(() => {
+        if (isPlaying) {
+          songSeconds++;
+          totalSeconds++;
+          updateClockUI();
+        }
+      }, 1000);
+    }
+
+    function stopClocks() {
+      if (clockInterval) clearInterval(clockInterval);
+    }
+
+    function resetSongClock() {
+      songSeconds = 0;
+      updateClockUI();
+    }
+
+    function updateClockUI() {
+      const sMin = String(Math.floor(songSeconds / 60)).padStart(2, '0');
+      const sSec = String(songSeconds % 60).padStart(2, '0');
+      const tMin = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+      const tSec = String(totalSeconds % 60).padStart(2, '0');
+      document.getElementById('songTimerDisplay').innerText = `${sMin}:${sSec}`;
+      document.getElementById('totalTimerDisplay').innerText = `${tMin}:${tSec}`;
+    }
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    // โหลดไฟล์ WAV ทั้งหมดเข้า RAM
+    // เก็บไฟล์ WAV ใน IndexedDB เพื่อให้เปิดใช้ซ้ำได้ทั้งคอมพิวเตอร์และโทรศัพท์
+    const CUE_DB_NAME = 'worship-cue-click-db';
+    const CUE_STORE_NAME = 'audio-cues';
+
+    function openCueDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('เบราว์เซอร์นี้ไม่รองรับ IndexedDB'));
+        const req = indexedDB.open(CUE_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(CUE_STORE_NAME)) db.createObjectStore(CUE_STORE_NAME);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function getSavedCue(name) {
+      const db = await openCueDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(CUE_STORE_NAME, 'readonly');
+        const req = tx.objectStore(CUE_STORE_NAME).get(name);
+        req.onsuccess = () => { db.close(); resolve(req.result || null); };
+        req.onerror = () => { db.close(); reject(req.error); };
+      });
+    }
+
+    async function saveCueFiles(files) {
+      const db = await openCueDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(CUE_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(CUE_STORE_NAME);
+        for (const file of files) store.put(file, file.name.toLowerCase());
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => { db.close(); reject(tx.error); };
+        tx.onabort = () => { db.close(); reject(tx.error || new Error('บันทึกไฟล์ไม่สำเร็จ')); };
+      });
+    }
+
+    async function importCueFiles(fileList) {
+      const files = Array.from(fileList || []).filter(f => /\.wav$/i.test(f.name));
+      if (!files.length) {
+        alert('กรุณาเลือกไฟล์ WAV');
+        return;
+      }
+      const statusBadge = document.getElementById('loadStatusBadge');
+      statusBadge.innerText = 'กำลังบันทึกไฟล์เสียง...';
+      try {
+        await saveCueFiles(files);
+        if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+        isCuesLoaded = false;
+        await loadAllAudioCues(true);
+        const loaded = Object.keys(cueBuffers).length;
+        statusBadge.innerText = `นำเข้าแล้ว ${loaded} เสียง`;
+        statusBadge.className = 'text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-600 px-2 py-0.5 rounded-full font-normal';
+      } catch (err) {
+        console.error(err);
+        statusBadge.innerText = 'บันทึกไฟล์ไม่สำเร็จ';
+        statusBadge.className = 'text-[10px] bg-rose-950 text-rose-300 border border-rose-600 px-2 py-0.5 rounded-full font-normal';
+        alert('บันทึกไฟล์เสียงไม่สำเร็จ กรุณาลองใช้ Chrome หรือ Safari เวอร์ชันล่าสุด');
+      }
+    }
+
+    async function loadAllAudioCues(forceReload = false) {
+      if (isLoadingInProgress || (isCuesLoaded && !forceReload)) return;
+      isLoadingInProgress = true;
+      ensureAudioContext();
+
+      const statusBadge = document.getElementById('loadStatusBadge');
+      const entries = Object.entries(cueAudioMap);
+      const totalCount = entries.length;
+      let loadedCount = 0;
+      const missing = [];
+
+      statusBadge.className = 'text-[10px] bg-amber-950 text-amber-300 border border-amber-600 px-2 py-0.5 rounded-full font-normal';
+      statusBadge.innerText = 'กำลังโหลดเสียง...';
+
+      // Map filename -> stored Blob. Fallback to cues/ for users running a local web server.
+      const savedFiles = {};
+      try {
+        const db = await openCueDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(CUE_STORE_NAME, 'readonly');
+          const req = tx.objectStore(CUE_STORE_NAME).openCursor();
+          req.onsuccess = () => {
+            const cursor = req.result;
+            if (cursor) { savedFiles[String(cursor.key).toLowerCase()] = cursor.value; cursor.continue(); }
+            else resolve();
+          };
+          req.onerror = () => reject(req.error);
+        });
+        db.close();
+      } catch (e) {
+        console.warn('IndexedDB unavailable; trying cues folder.', e);
+      }
+
+      await Promise.all(entries.map(async ([key, url]) => {
+        try {
+          const filename = url.split('/').pop().toLowerCase();
+          let arrayBuf;
+          const saved = savedFiles[filename];
+          if (saved) {
+            arrayBuf = await saved.arrayBuffer();
+          } else {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            arrayBuf = await res.arrayBuffer();
+          }
+          cueBuffers[key] = await audioCtx.decodeAudioData(arrayBuf);
+          loadedCount++;
+          statusBadge.innerText = `กำลังโหลด (${loadedCount}/${totalCount})...`;
+        } catch (err) {
+          missing.push(url.split('/').pop());
+        }
+      }));
+
+      isCuesLoaded = loadedCount > 0;
+      isLoadingInProgress = false;
+
+      if (loadedCount > 0) {
+        statusBadge.className = 'text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-600 px-2 py-0.5 rounded-full font-normal';
+        statusBadge.innerText = `พร้อมใช้งาน (${loadedCount}/${totalCount} เสียง WAV)`;
+      } else {
+        statusBadge.className = 'text-[10px] bg-rose-950 text-rose-300 border border-rose-600 px-2 py-0.5 rounded-full font-normal';
+        statusBadge.innerText = 'ยังไม่มีไฟล์เสียง — กด “นำเข้าไฟล์เสียง”';
+      }
+    }
+
+    // ฟังก์ชันเล่นคิวเสียง WAV ออกหูขวา (IEM Split)
+    function playBufferCue(key, time) {
+      const buffer = cueBuffers[key];
+      const cueVol = parseFloat(document.getElementById('cueVolumeSlider').value) || 1.0;
+      if (!buffer || !audioCtx || cueVol <= 0.01) return;
+
+      const source = audioCtx.createBufferSource();
+      const gain = audioCtx.createGain();
+      source.buffer = buffer;
+      gain.gain.setValueAtTime(cueVol, time);
+
+      const splitIEM = document.getElementById('splitIEMCheckbox').checked;
+      if (splitIEM && typeof audioCtx.createStereoPanner === 'function') {
+        const panner = audioCtx.createStereoPanner();
+        panner.pan.setValueAtTime(1.0, time); // เสียงคิวออกหูขวา 100%
+        source.connect(gain);
+        gain.connect(panner);
+        panner.connect(audioCtx.destination);
+      } else {
+        source.connect(gain);
+        gain.connect(audioCtx.destination);
+      }
+
+      source.start(time);
+    }
+
+    // ฟังก์ชันเคาะคลิกเมโทรนอม ออกหูซ้าย (IEM Split)
+    function playClickSound(time, isAccent, splitIEM) {
+      const clickVol = parseFloat(document.getElementById('clickVolumeSlider').value) || 0.8;
+      if (clickVol <= 0.01) return;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(isAccent ? 2200 : 1200, time);
+      gain.gain.setValueAtTime(clickVol, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
+
+      if (splitIEM && typeof audioCtx.createStereoPanner === 'function') {
+        const panner = audioCtx.createStereoPanner();
+        panner.pan.setValueAtTime(-1.0, time); // เสียงคลิกออกหูซ้าย 100%
+        osc.connect(gain);
+        gain.connect(panner);
+        panner.connect(audioCtx.destination);
+      } else {
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+      }
+
+      osc.start(time);
+      osc.stop(time + 0.045);
+    }
+
+    function scheduleBeat(beatNumber, time) {
+      const curSong = setlist[currentSongIndex];
+      const splitIEM = document.getElementById('splitIEMCheckbox').checked;
+
+      playClickSound(time, beatNumber === 1, splitIEM);
+
+      if (isPreCounting) {
+        const firstSection = curSong.sections[0];
+        if (preCountBarsRemaining === 1) {
+          if (beatNumber === 1) {
+            playBufferCue(firstSection.name, time);
+            updateCueDisplay(cueDisplayNames[firstSection.name] || firstSection.name);
+          } else {
+            playBufferCue(String(beatNumber), time);
+            updateCueDisplay(cueDisplayNames[String(beatNumber)] || String(beatNumber));
+          }
+        } else {
+          playBufferCue(String(beatNumber), time);
+          updateCueDisplay(cueDisplayNames[String(beatNumber)] || String(beatNumber));
+        }
+      } else {
+        const curSection = curSong.sections[currentSectionIdx];
+        const isLastBarOfSection = (currentBar === curSection.bars);
+        const isLastSectionOfSong = (currentSectionIdx === curSong.sections.length - 1);
+        const hasNextSong = (currentSongIndex < setlist.length - 1);
+
+        // 1. กระโดดข้ามท่อนทันที (Jump to Section ฉุกเฉิน)
+        if (isLastBarOfSection && queuedNextSectionIndex !== null && !isFreePraise) {
+          const targetSec = curSong.sections[queuedNextSectionIndex];
+          executeCue(beatNumber, targetSec, time);
+          return;
+        }
+
+        // 2. จบเพลง
+        const isSongEnding = isLastBarOfSection && isLastSectionOfSong && (!hasNextSong || curSong.transitionMode === 'stop');
+        if (isSongEnding && !isRepeatCurrentQueued && !isNextSongQueued) {
+          if (beatNumber === 1) {
+            playBufferCue("จบเพลง", time);
+            updateCueDisplay("จบเพลง");
+          } else {
+            playBufferCue(String(beatNumber), time);
+            updateCueDisplay(cueDisplayNames[String(beatNumber)] || String(beatNumber));
+          }
+          return;
+        }
+
+        // 3. ข้ามไปเพลงถัดไป
+        if (isNextSongQueued || (isLastBarOfSection && isLastSectionOfSong && hasNextSong && curSong.transitionMode === 'seamless')) {
+          const nextSong = setlist[currentSongIndex + 1];
+          const nextSongFirstSec = nextSong.sections[0];
+          if (beatNumber === 1) {
+            playBufferCue(nextSongFirstSec.name, time);
+            updateCueDisplay(cueDisplayNames[nextSongFirstSec.name] || nextSongFirstSec.name);
+          } else {
+            playBufferCue(String(beatNumber), time);
+            updateCueDisplay(cueDisplayNames[String(beatNumber)] || String(beatNumber));
+          }
+          return;
+        }
+
+        // 4. วนท่อนเดิม
+        if (isLastBarOfSection && isRepeatCurrentQueued) {
+          if (beatNumber === 1) {
+            playBufferCue(curSection.name, time);
+            updateCueDisplay(cueDisplayNames[curSection.name] || curSection.name);
+          } else if (beatNumber === 2) {
+            playBufferCue("วนซ้ำ", time);
+            updateCueDisplay("วนซ้ำ");
+          } else {
+            playBufferCue(String(beatNumber), time);
+            updateCueDisplay(cueDisplayNames[String(beatNumber)] || String(beatNumber));
+          }
+          return;
+        }
+
+        // 5. Free Praise
+        if (isFreePraise && queuedNextSectionIndex !== null) {
+          const targetSec = curSong.sections[queuedNextSectionIndex];
+          executeCue(beatNumber, targetSec, time);
+          return;
+        }
+
+        // 6. เปลี่ยนท่อนตามลำดับปกติ
+        if (!isFreePraise && !isHoldingClick && isLastBarOfSection && !isLastSectionOfSong) {
+          const nextSection = curSong.sections[currentSectionIdx + 1];
+          executeCue(beatNumber, nextSection, time);
+        }
+      }
+
+      setTimeout(() => {
+        updateUI(beatNumber);
+      }, Math.max(0, (time - audioCtx.currentTime) * 1000));
+    }
+
+    function executeCue(beatNumber, nextSection, time) {
+      if (beatNumber === 1) {
+        playBufferCue(nextSection.name, time);
+        updateCueDisplay(cueDisplayNames[nextSection.name] || nextSection.name);
+      } else if (beatNumber === 2) {
+        if (nextSection.dynamicCue) {
+          playBufferCue(nextSection.dynamicCue, time);
+          updateCueDisplay(cueDisplayNames[nextSection.dynamicCue] || nextSection.dynamicCue);
+        } else {
+          playBufferCue("2", time);
+          updateCueDisplay("สอง");
+        }
+      } else if (beatNumber === 3) {
+        playBufferCue("3", time);
+        updateCueDisplay("สาม");
+      } else if (beatNumber === 4) {
+        playBufferCue("4", time);
+        updateCueDisplay("สี่");
+      }
+    }
+
+    function nextNote() {
+      const curSong = setlist[currentSongIndex];
+      const bpm = curSong ? curSong.bpm : 72;
+      const secondsPerBeat = 60.0 / bpm;
+      nextNoteTime += secondsPerBeat;
+
+      currentBeat++;
+      if (currentBeat > getBeatsPerBar(curSong)) {
+        currentBeat = 1;
+
+        if (isPreCounting) {
+          preCountBarsRemaining--;
+          if (preCountBarsRemaining <= 0) {
+            isPreCounting = false;
+            currentBar = 1;
+            currentSectionIdx = 0;
+          }
+          return;
+        }
+
+        if (isHoldingClick) {
+          currentBar++;
+          if (isNextSongQueued) {
+            isNextSongQueued = false;
+            isHoldingClick = false;
+            document.getElementById('holdClickBanner').classList.add('hidden');
+            advanceToNextSong(false);
+          }
+          return;
+        }
+
+        // โดดข้ามท่อนฉุกเฉิน หรือออกจาก Free Praise
+        if (queuedNextSectionIndex !== null) {
+          currentSectionIdx = queuedNextSectionIndex;
+          queuedNextSectionIndex = null;
+          currentBar = 1;
+          document.getElementById('jumpActiveTag').classList.add('hidden');
+          if (isFreePraise) {
+            isFreePraise = false;
+            updateFreePraiseUI();
+          }
+          renderTimeline();
+          return;
+        }
+
+        if (isFreePraise) {
+          currentBar++;
+          return;
+        }
+
+        if (isRepeatCurrentQueued) {
+          currentBar = 1;
+          isRepeatCurrentQueued = false;
+          document.getElementById('repeatActiveTag').classList.add('hidden');
+          document.getElementById('repeatSectionBtn').classList.remove('bg-amber-600', 'text-slate-950');
+          return;
+        }
+
+        if (isNextSongQueued) {
+          isNextSongQueued = false;
+          advanceToNextSong(false);
+          return;
+        }
+
+        currentBar++;
+        const curSection = curSong.sections[currentSectionIdx];
+
+        if (currentBar > curSection.bars) {
+          currentBar = 1;
+          currentSectionIdx++;
+
+          if (currentSectionIdx >= curSong.sections.length) {
+            if (curSong.transitionMode === 'hold_click') {
+              isHoldingClick = true;
+              currentSectionIdx = curSong.sections.length - 1;
+              document.getElementById('holdClickBanner').classList.remove('hidden');
+              updateCueDisplay('คลิกเดินค้าง');
+              return;
+            }
+
+            if (currentSongIndex < setlist.length - 1 && curSong.transitionMode !== 'stop') {
+              advanceToNextSong(curSong.transitionMode === 'precount');
+            } else {
+              stopPlayback();
+            }
+            return;
+          }
+          renderTimeline();
+        }
+      }
+    }
+
+    function advanceToNextSong(needsPreCount) {
+      currentSongIndex++;
+      const nextSong = setlist[currentSongIndex];
+      selectSong(currentSongIndex, false);
+      resetSongClock();
+
+      currentSectionIdx = 0;
+      currentBar = 1;
+      currentBeat = 1;
+
+      if (nextSong.padKey) {
+        document.getElementById('padKeySelect').value = nextSong.padKey;
+        if (isPadPlaying) {
+          stopPadSynth();
+          setTimeout(startPadSynth, 200);
+        }
+      }
+
+      if (needsPreCount) {
+        isPreCounting = true;
+        preCountBarsRemaining = 1;
+      } else {
+        isPreCounting = false;
+      }
+    }
+
+    function scheduler() {
+      while (nextNoteTime < audioCtx.currentTime + scheduleAheadSec) {
+        scheduleBeat(currentBeat, nextNoteTime);
+        nextNote();
+      }
+      if (isPlaying) {
+        timerID = setTimeout(scheduler, lookaheadMs);
+      }
+    }
+
+    async function startPlayback() {
+      if (isPlaying) return;
+      const curSong = setlist[currentSongIndex];
+      if (!curSong || !curSong.sections.length) return alert('กรุณาเพิ่มท่อนเพลงก่อนเล่น');
+
+      ensureAudioContext();
+      if (!isCuesLoaded) await loadAllAudioCues();
+
+      requestWakeLock();
+      isPlaying = true;
+      isHoldingClick = false;
+      document.getElementById('holdClickBanner').classList.add('hidden');
+
+      const preCountSetting = parseInt(document.getElementById('preCountSelect').value);
+      if (preCountSetting > 0) {
+        isPreCounting = true;
+        preCountBarsRemaining = preCountSetting;
+      } else {
+        isPreCounting = false;
+        preCountBarsRemaining = 0;
+      }
+
+      currentSectionIdx = 0;
+      currentBar = 1;
+      currentBeat = 1;
+      nextNoteTime = audioCtx.currentTime + 0.05;
+
+      startClocks();
+      document.getElementById('playBtn').classList.add('opacity-50', 'pointer-events-none');
+      scheduler();
+      renderTimeline();
+    }
+
+    function stopPlayback() {
+      isPlaying = false;
+      isPreCounting = false;
+      isHoldingClick = false;
+      isRepeatCurrentQueued = false;
+      isNextSongQueued = false;
+      queuedNextSectionIndex = null;
+      clearTimeout(timerID);
+      stopClocks();
+      releaseWakeLock();
+
+      document.getElementById('playBtn').classList.remove('opacity-50', 'pointer-events-none');
+      document.getElementById('repeatActiveTag').classList.add('hidden');
+      document.getElementById('jumpActiveTag').classList.add('hidden');
+      document.getElementById('holdClickBanner').classList.add('hidden');
+      document.getElementById('repeatSectionBtn').classList.remove('bg-amber-600', 'text-slate-950');
+      if (isFreePraise) {
+        isFreePraise = false;
+        updateFreePraiseUI();
+      }
+      resetBeatUI();
+      renderTimeline();
+    }
+
+
+    function openStageView() {
+      document.getElementById('stageView').classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      updateStageView(currentBeat);
+    }
+    function closeStageView() {
+      document.getElementById('stageView').classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+    function updateStageView(beat) {
+      const song = setlist[currentSongIndex];
+      if (!song) return;
+      const section = song.sections?.[currentSectionIdx];
+      const nextSection = song.sections?.[currentSectionIdx + 1];
+      const title = song.title || 'ไม่ระบุชื่อเพลง';
+      document.getElementById('stageTopSong').innerText = title;
+      document.getElementById('stageTopBpm').innerText = `${song.bpm || 0} BPM`;
+      document.getElementById('stageSongTitle').innerText = title;
+      document.getElementById('stageSongTimer').innerText = document.getElementById('songTimerDisplay')?.innerText || '00:00';
+      document.getElementById('stageTotalTimer').innerText = document.getElementById('totalTimerDisplay')?.innerText || '00:00';
+      document.getElementById('stageSectionName').innerText = isPreCounting ? 'นับนำ' : isHoldingClick ? 'วนคลิกค้าง' : (section?.name || '—');
+      document.getElementById('stageBarCount').innerText = isPreCounting ? `${preCountBarsRemaining} / ${preCountBarsTotal || 1}` : `${currentBar} / ${isFreePraise || isHoldingClick ? '∞' : (section?.bars || 0)}`;
+      const names = (typeof cueDisplayNames !== 'undefined') ? cueDisplayNames : {};
+      document.getElementById('stageCueName').innerText = `คิวเสียง: ${section ? (names[section.name] || section.name) : '—'}`;
+      document.getElementById('stageNextSection').innerText = nextSection?.name || (currentSongIndex < setlist.length - 1 ? 'เพลงถัดไป' : '—');
+      document.getElementById('stageNextCue').innerText = nextSection ? (names[nextSection.name] || nextSection.name) : '—';
+      document.getElementById('stageLiveDot').className = `w-3 h-3 rounded-full ${isPlaying ? 'bg-rose-500 animate-pulse' : 'bg-slate-700'}`;
+      const count = getBeatsPerBar(song);
+      const pads = document.getElementById('stageBeatPads');
+      pads.style.gridTemplateColumns = `repeat(${count}, minmax(0, 1fr))`;
+      pads.innerHTML = Array.from({length:count},(_,i)=>`<div class="bg-slate-950 border ${i+1===beat ? (i===0?'border-amber-400 text-amber-300':'border-emerald-400 text-emerald-300'):'border-slate-800 text-slate-600'} rounded-2xl h-28 md:h-32 flex items-center justify-center text-4xl md:text-5xl font-black">${i+1}</div>`).join('');
+    }
+
+    function updateUI(beat) {
+      const curSong = setlist[currentSongIndex];
+      const curSection = curSong ? curSong.sections[currentSectionIdx] : null;
+
+      if (isPreCounting) {
+        document.getElementById('displaySection').innerText = `นับนำ`;
+        document.getElementById('displayBar').innerText = `${preCountBarsRemaining} Bar`;
+      } else if (isHoldingClick) {
+        document.getElementById('displaySection').innerText = `วนคลิกค้าง`;
+        document.getElementById('displayBar').innerText = `${currentBar} / ∞`;
+      } else if (curSection) {
+        document.getElementById('displaySection').innerText = isFreePraise ? `${curSection.name} (Free)` : curSection.name;
+        document.getElementById('displayBar').innerText = isFreePraise ? `${currentBar} / ∞` : `${currentBar} / ${curSection.bars}`;
+      }
+
+      ensureBeatIndicators();
+      if (!document.getElementById('stageView')?.classList.contains('hidden')) updateStageView(beat);
+      for (let i = 1; i <= getBeatsPerBar(curSong); i++) {
+        const el = document.getElementById(`beat${i}`);
+        if (i === beat) {
+          el.className = (i === 1) 
+            ? 'w-10 h-10 rounded-full bg-amber-400 border border-amber-300 flex items-center justify-center font-bold text-slate-900 shadow-md scale-110 font-mono transition text-base'
+            : 'w-10 h-10 rounded-full bg-emerald-500 border border-emerald-300 flex items-center justify-center font-bold text-slate-900 shadow-md scale-105 font-mono transition text-base';
+        } else {
+          el.className = 'w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-500 font-mono text-base';
+        }
+      }
+    }
+
+    function updateCueDisplay(text) {
+      document.getElementById('displayCue').innerText = text;
+    }
+
+    function resetBeatUI() {
+      for (let i = 1; i <= 6; i++) {
+        const beatEl = document.getElementById(`beat${i}`);
+        if (!beatEl) continue;
+        beatEl.className = 'w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-500 font-mono text-base';
+      }
+      document.getElementById('displayCue').innerText = '-';
+      document.getElementById('displayBar').innerText = '0 / 0';
+      document.getElementById('displaySection').innerText = '-';
+    }
+
+    // --- กระโดดข้ามท่อนฉุกเฉิน (Jump to Section) ---
+    function jumpToSectionIndex(targetIdx) {
+      queuedNextSectionIndex = targetIdx;
+      const curSong = setlist[currentSongIndex];
+      const targetSec = curSong.sections[targetIdx];
+      document.getElementById('jumpActiveTag').classList.remove('hidden');
+      updateCueDisplay(`เตรียมโดด: ${targetSec.name}`);
+      renderTimeline();
+    }
+
+    function toggleRepeatSection() {
+      isRepeatCurrentQueued = !isRepeatCurrentQueued;
+      const tag = document.getElementById('repeatActiveTag');
+      const btn = document.getElementById('repeatSectionBtn');
+      if (isRepeatCurrentQueued) {
+        tag.classList.remove('hidden');
+        btn.classList.add('bg-amber-600', 'text-slate-950');
+      } else {
+        tag.classList.add('hidden');
+        btn.classList.remove('bg-amber-600', 'text-slate-950');
+      }
+    }
+
+    function triggerNextSongAction() {
+      if (currentSongIndex >= setlist.length - 1) return alert('เพลงนี้คือเพลงสุดท้ายใน Setlist แล้ว');
+      isNextSongQueued = true;
+      updateCueDisplay('เตรียมเข้าเพลงถัดไป');
+    }
+
+    function toggleFreePraiseMode() {
+      isFreePraise = !isFreePraise;
+      queuedNextSectionIndex = null;
+      updateFreePraiseUI();
+    }
+
+    function updateFreePraiseUI() {
+      const toggleBtn = document.getElementById('toggleFpBtn');
+      const exitControls = document.getElementById('fpExitControls');
+      const banner = document.getElementById('fpBanner');
+
+      if (isFreePraise) {
+        toggleBtn.className = "bg-amber-600 active:bg-amber-500 text-slate-950 font-black px-4 py-2 rounded-lg border border-amber-400 flex items-center gap-1.5 transition shadow-lg text-xs sm:text-sm";
+        toggleBtn.innerHTML = "<span>🕊️</span> ปิด Free Praise";
+        banner.classList.remove('hidden');
+        exitControls.classList.remove('hidden');
+        exitControls.classList.add('flex');
+        renderFreePraiseExitButtons();
+      } else {
+        toggleBtn.className = "bg-slate-700 active:bg-slate-600 text-slate-200 font-bold px-4 py-2 rounded-lg border border-slate-500 flex items-center gap-1.5 transition text-xs sm:text-sm";
+        toggleBtn.innerHTML = "<span>🕊️</span> เปิด Free Praise (F)";
+        banner.classList.add('hidden');
+        exitControls.classList.add('hidden');
+        exitControls.classList.remove('flex');
+      }
+    }
+
+    function renderFreePraiseExitButtons() {
+      const container = document.getElementById('fpTargetButtons');
+      container.innerHTML = '';
+      const curSong = setlist[currentSongIndex];
+      if (!curSong) return;
+
+      curSong.sections.forEach((sec, idx) => {
+        const btn = document.createElement('button');
+        btn.className = "bg-indigo-900/80 active:bg-indigo-700 text-indigo-200 px-3 py-1.5 rounded text-xs border border-indigo-500/60 font-semibold transition active:scale-95";
+        btn.innerText = `เข้า ${sec.name}`;
+        btn.onclick = () => {
+          queuedNextSectionIndex = idx;
+          updateCueDisplay(`เตรียมเข้า: ${sec.name}`);
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function renderSetlist() {
+      const container = document.getElementById('songListContainer');
+      container.innerHTML = '';
+
+      setlist.forEach((song, idx) => {
+        const isActive = idx === currentSongIndex;
+        const item = document.createElement('div');
+        item.className = `p-3 rounded-lg border cursor-pointer transition flex flex-col gap-2 ${
+          isActive ? 'bg-indigo-950/80 border-indigo-500 shadow-sm' : 'bg-slate-700/50 border-slate-600 active:bg-slate-700'
+        }`;
+        item.onclick = () => selectSong(idx, true);
+
+        item.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="font-bold text-xs ${isActive ? 'text-indigo-300' : 'text-slate-200'}">${song.title}</div>
+              <div class="text-[10px] text-slate-400 font-mono mt-0.5">${song.bpm} BPM | Key: ${song.padKey || 'C'} | ${song.timeSignature} | ${song.sections.length} ท่อน</div>
+            </div>
+            <button onclick="event.stopPropagation(); removeSong(${idx})" class="text-slate-400 active:text-rose-400 text-xs px-2 py-1">✕</button>
+          </div>
+
+          <div class="pt-2 border-t border-slate-600/60 flex items-center justify-between text-[11px]" onclick="event.stopPropagation()">
+            <label class="text-slate-400">จบเพลงนี้ให้:</label>
+            <select onchange="updateSongTransition(${idx}, this.value)" class="bg-slate-800 text-amber-300 font-medium rounded px-1.5 py-1 border border-slate-600 focus:outline-none text-[10px]">
+              <option value="stop" ${song.transitionMode === 'stop' ? 'selected' : ''}>⏹ หยุด (Stop)</option>
+              <option value="hold_click" ${song.transitionMode === 'hold_click' ? 'selected' : ''}>⏸️ วนคลิกค้าง (Hold Click)</option>
+              <option value="seamless" ${song.transitionMode === 'seamless' ? 'selected' : ''}>⏭ ต่อทันที (Seamless)</option>
+              <option value="precount" ${song.transitionMode === 'precount' ? 'selected' : ''}>🔢 นับนำก่อน (Pre-count)</option>
+            </select>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+
+      const current = setlist[currentSongIndex];
+      document.getElementById('currentSongTitleHeader').innerText = current ? current.title : '';
+      if (current) {
+        document.getElementById('bpmInput').value = current.bpm;
+        document.getElementById('timeSignatureSelect').value = current.timeSignature;
+        if (current.padKey) document.getElementById('padKeySelect').value = current.padKey;
+      }
+    }
+
+    function updateSongTransition(idx, mode) {
+      setlist[idx].transitionMode = mode;
+      saveToStorage();
+    }
+
+    function selectSong(idx, stopCurrent = true) {
+      if (stopCurrent && isPlaying) stopPlayback();
+      currentSongIndex = idx;
+      resetSongClock();
+      renderSetlist();
+      renderTimeline();
+      ensureBeatIndicators();
+      updateUI(1);
+    }
+
+    function renderTimeline() {
+      const container = document.getElementById('timelineContainer');
+      container.innerHTML = '';
+      const curSong = setlist[currentSongIndex];
+      if (!curSong) return;
+
+      curSong.sections.forEach((sec, idx) => {
+        const isCurrentPlaying = (isPlaying && idx === currentSectionIdx);
+        const isTargetQueued = (queuedNextSectionIndex === idx);
+
+        const card = document.createElement('div');
+        card.setAttribute('data-id', sec.id);
+        card.className = `border rounded-lg p-2.5 flex items-center justify-between gap-2 shadow select-none transition ${
+          isCurrentPlaying 
+            ? 'bg-amber-950/70 border-amber-500 scale-[1.01]' 
+            : isTargetQueued 
+              ? 'bg-cyan-950/70 border-cyan-500 animate-pulse' 
+              : 'bg-slate-700/80 border-slate-600'
+        }`;
+
+        card.innerHTML = `
+          <div class="flex items-center gap-1.5 min-w-[90px]">
+            <span class="text-slate-400 cursor-move text-sm p-0.5">☰</span>
+            <span class="font-bold text-xs ${isCurrentPlaying ? 'text-amber-300' : 'text-white'}">${sec.name}</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1 text-[11px] text-slate-300">
+              <input type="number" min="1" max="64" value="${sec.bars}" onchange="updateSectionBars(${idx}, this.value)" class="w-10 bg-slate-800 text-center font-bold text-amber-300 rounded px-1 py-0.5 border border-slate-600 text-xs font-mono">
+              <span class="text-[10px] text-slate-400">ห้อง</span>
+            </div>
+
+            <select onchange="updateDynamicCue(${idx}, this.value)" class="bg-slate-800 text-amber-300 font-semibold text-[11px] rounded px-1 py-0.5 border border-slate-600 focus:outline-none">
+              <option value="" ${sec.dynamicCue === '' ? 'selected' : ''}>ปกติ</option>
+              <option value="พร้อมกัน" ${sec.dynamicCue === 'พร้อมกัน' ? 'selected' : ''}>🔥 All In</option>
+              <option value="Build Up" ${sec.dynamicCue === 'Build Up' ? 'selected' : ''}>📈 Build</option>
+              <option value="เบาลง" ${sec.dynamicCue === 'เบาลง' ? 'selected' : ''}>💧 Down</option>
+              <option value="วนซ้ำ" ${sec.dynamicCue === 'วนซ้ำ' ? 'selected' : ''}>🔁 Repeat</option>
+            </select>
+
+            <button onclick="jumpToSectionIndex(${idx})" class="text-[10px] bg-cyan-900/80 active:bg-cyan-700 text-cyan-200 px-2 py-1 rounded font-semibold border border-cyan-600/80 shadow" title="สั่งให้ข้ามมาเข้าท่อนนี้ทันที">👉 โดดเข้า</button>
+            <button onclick="removeSection(${idx})" class="text-slate-400 active:text-rose-400 px-1 py-0.5 text-xs font-bold">✕</button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function addSection(name, bars) {
+      const curSong = setlist[currentSongIndex];
+      if (!curSong) return;
+      curSong.sections.push({
+        id: "s_" + Date.now() + Math.random().toString(36).substr(2, 4),
+        name: name,
+        bars: bars,
+        dynamicCue: ""
+      });
+      saveToStorage();
+      renderTimeline();
+    }
+
+    function removeSection(idx) {
+      setlist[currentSongIndex].sections.splice(idx, 1);
+      saveToStorage();
+      renderTimeline();
+    }
+
+    function updateSectionBars(idx, val) {
+      setlist[currentSongIndex].sections[idx].bars = parseInt(val) || 4;
+      saveToStorage();
+    }
+
+    function updateDynamicCue(idx, val) {
+      setlist[currentSongIndex].sections[idx].dynamicCue = val;
+      saveToStorage();
+    }
+
+    new Sortable(document.getElementById('timelineContainer'), {
+      animation: 150,
+      handle: '.cursor-move',
+      ghostClass: 'sortable-ghost',
+      onEnd: function (evt) {
+        const curSong = setlist[currentSongIndex];
+        const movedItem = curSong.sections.splice(evt.oldIndex, 1)[0];
+        curSong.sections.splice(evt.newIndex, 0, movedItem);
+        saveToStorage();
+      }
+    });
+
+    function addNewSong() {
+      const title = prompt("ใส่ชื่อเพลงใหม่:");
+      if (!title) return;
+      const newSong = {
+        id: "song_" + Date.now(),
+        title: title,
+        bpm: 72,
+        timeSignature: "4/4",
+        padKey: "C",
+        transitionMode: "hold_click",
+        sections: [
+          { id: "s1", name: "Intro", bars: 4, dynamicCue: "" },
+          { id: "s2", name: "Verse 1", bars: 8, dynamicCue: "" },
+          { id: "s3", name: "Chorus", bars: 8, dynamicCue: "พร้อมกัน" },
+          { id: "s4", name: "Ending", bars: 4, dynamicCue: "" }
+        ]
+      };
+      setlist.push(newSong);
+      saveToStorage();
+      selectSong(setlist.length - 1);
+    }
+
+    function removeSong(idx) {
+      if (setlist.length <= 1) return alert('ต้องมีเพลงในลิสต์อย่างน้อย 1 เพลง');
+      if (confirm(`ต้องการลบเพลง "${setlist[idx].title}" หรือไม่?`)) {
+        setlist.splice(idx, 1);
+        currentSongIndex = Math.max(0, currentSongIndex - 1);
+        saveToStorage();
+        renderSetlist();
+        renderTimeline();
+      }
+    }
+
+    // --- 1. ระบบแชร์ลิงก์ Setlist ประจำสัปดาห์ (URL Data Share) ---
+    function shareSetlistURL() {
+      try {
+        const jsonStr = JSON.stringify(setlist);
+        const encoded = btoa(unescape(encodeURIComponent(jsonStr)));
+        const fullURL = `${window.location.origin}${window.location.pathname}?setlist=${encoded}`;
+        
+        navigator.clipboard.writeText(fullURL).then(() => {
+          alert('🔗 คัดลอกลิงก์ Setlist สัปดาห์นี้แล้ว!\nส่งลิงก์นี้เข้า LINE กลุ่มได้ทันที คนอื่นเปิดจะเห็นเพลงเดียวกันทั้งหมด');
+        }).catch(() => {
+          prompt('คัดลอกลิงก์ Setlist ด้านล่างนี้:', fullURL);
+        });
+      } catch(err) {
+        alert('เกิดข้อผิดพลาดในการสร้างลิงก์แชร์');
+      }
+    }
+
+    // --- 2. ระบบคลังเพลงกลาง (Song Library Logic) ---
+    function openSongLibraryModal() {
+      document.getElementById('songLibraryModal').classList.remove('hidden');
+      renderLibrarySongs();
+    }
+
+    function closeSongLibraryModal() {
+      document.getElementById('songLibraryModal').classList.add('hidden');
+    }
+
+    function saveCurrentSongToLibrary() {
+      const cur = setlist[currentSongIndex];
+      if (!cur) return;
+      
+      const existingIdx = songLibrary.findIndex(s => s.title.trim().toLowerCase() === cur.title.trim().toLowerCase());
+      if (existingIdx > -1) {
+        if (confirm(`เพลง "${cur.title}" มีอยู่ในคลังเพลงแล้ว ต้องการบันทึกทับหรือไม่?`)) {
+          songLibrary[existingIdx] = JSON.parse(JSON.stringify(cur));
+          saveLibraryToStorage();
+          alert(`อัปเดตเพลง "${cur.title}" ในคลังเพลงสำเร็จ`);
+        }
+      } else {
+        songLibrary.push(JSON.parse(JSON.stringify(cur)));
+        saveLibraryToStorage();
+        alert(`เพิ่มเพลง "${cur.title}" เข้าคลังเพลงกลางเรียบร้อย`);
+      }
+    }
+
+    function renderLibrarySongs() {
+      const container = document.getElementById('librarySongList');
+      const search = document.getElementById('librarySearchInput').value.trim().toLowerCase();
+      container.innerHTML = '';
+
+      const filtered = songLibrary.filter(s => s.title.toLowerCase().includes(search));
+      if (!filtered.length) {
+        container.innerHTML = `<div class="text-center text-slate-500 py-8 text-xs">ไม่พบเพลงในคลัง</div>`;
+        return;
+      }
+
+      filtered.forEach((song, idx) => {
+        const item = document.createElement('div');
+        item.className = "bg-slate-900 border border-slate-700/80 p-3 rounded-xl flex items-center justify-between";
+        item.innerHTML = `
+          <div>
+            <div class="font-bold text-xs text-white">${song.title}</div>
+            <div class="text-[10px] text-slate-400 font-mono mt-0.5">${song.bpm} BPM | Key: ${song.padKey || 'C'} | ${song.timeSignature} | ${song.sections.length} ท่อน</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="addSongFromLibraryToSetlist(${idx})" class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1.5 rounded-lg transition">+ เพิ่มเข้า Setlist</button>
+            <button onclick="removeSongFromLibrary(${idx})" class="text-xs text-slate-500 hover:text-rose-400 px-2 py-1">✕</button>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function addSongFromLibraryToSetlist(libIdx) {
+      const songToAdd = JSON.parse(JSON.stringify(songLibrary[libIdx]));
+      songToAdd.id = "song_" + Date.now();
+      setlist.push(songToAdd);
+      saveToStorage();
+      renderSetlist();
+      selectSong(setlist.length - 1);
+      alert(`ดึงเพลง "${songToAdd.title}" เข้า Setlist เรียบร้อย`);
+    }
+
+    function removeSongFromLibrary(libIdx) {
+      if (confirm(`ต้องการลบเพลง "${songLibrary[libIdx].title}" ออกจากคลังเพลงหรือไม่?`)) {
+        songLibrary.splice(libIdx, 1);
+        saveLibraryToStorage();
+        renderLibrarySongs();
+      }
+    }
+
+    // --- 3. บันทึกและดึงไฟล์กลาง (Export/Import Song & Setlist) ---
+    function exportCurrentSongJSON() {
+      const cur = setlist[currentSongIndex];
+      if (!cur) return;
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(cur, null, 2));
+      downloadAnchorHelper(dataStr, `${cur.title.replace(/\s+/g, '_')}_${cur.bpm}BPM.json`);
+    }
+
+    function exportSetlistJSON() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(setlist, null, 2));
+      downloadAnchorHelper(dataStr, `worship_setlist_${new Date().toISOString().slice(0,10)}.json`);
+    }
+
+    function exportLibraryJSON() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(songLibrary, null, 2));
+      downloadAnchorHelper(dataStr, `worship_master_library_${new Date().toISOString().slice(0,10)}.json`);
+    }
+
+    function downloadAnchorHelper(dataUri, filename) {
+      const a = document.createElement('a');
+      a.href = dataUri;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function triggerImportJSON() { document.getElementById('importFileInput').click(); }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (Array.isArray(imported)) {
+            setlist = imported;
+            currentSongIndex = 0;
+            saveToStorage();
+            renderSetlist();
+            renderTimeline();
+            alert('นำเข้า Setlist สำเร็จ');
+          } else if (imported.title && Array.isArray(imported.sections)) {
+            imported.id = "song_" + Date.now();
+            setlist.push(imported);
+            saveToStorage();
+            renderSetlist();
+            selectSong(setlist.length - 1);
+            alert(`นำเข้าเพลง "${imported.title}" เข้า Setlist สำเร็จ`);
+          }
+        } catch(err) { alert('รูปแบบไฟล์ไม่ถูกต้อง'); }
+      };
+      reader.readAsText(file);
+    }
+
+    // --- Bluetooth Foot Pedal & Keyboard Controls ---
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        isPlaying ? stopPlayback() : startPlayback();
+      } else if (e.code === 'KeyF') {
+        if (isPlaying) toggleFreePraiseMode();
+      } else if (e.code === 'KeyR') {
+        if (isPlaying) toggleRepeatSection();
+      } else if (e.code === 'ArrowRight' || e.code === 'PageDown') {
+        // แป้นเหยียบข้ามเพลง
+        if (currentSongIndex < setlist.length - 1) selectSong(currentSongIndex + 1);
+      } else if (e.code === 'ArrowLeft' || e.code === 'PageUp') {
+        // แป้นเหยียบย้อนเพลง
+        if (currentSongIndex > 0) selectSong(currentSongIndex - 1);
+      }
+    });
+
+    // Pad Synth
+    function togglePadSynth() {
+      ensureAudioContext();
+      isPadPlaying ? stopPadSynth() : startPadSynth();
+    }
+
+    function startPadSynth() {
+      if (isPadPlaying) return;
+      ensureAudioContext();
+
+      const key = document.getElementById('padKeySelect').value;
+      const freqs = keyFrequencies[key] || keyFrequencies["C"];
+      padGainNode = audioCtx.createGain();
+      padGainNode.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      padGainNode.gain.exponentialRampToValueAtTime(0.2, audioCtx.currentTime + 2.5);
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(550, audioCtx.currentTime);
+
+      padGainNode.connect(filter);
+      filter.connect(audioCtx.destination);
+
+      padOscillators = freqs.map((f, i) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = (i % 2 === 0) ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(f, audioCtx.currentTime);
+        osc.connect(padGainNode);
+        osc.start();
+        return osc;
+      });
+
+      isPadPlaying = true;
+      const btn = document.getElementById('togglePadBtn');
+      btn.className = "bg-amber-500 active:bg-amber-400 text-slate-950 font-bold px-2.5 py-1 rounded transition shadow";
+      btn.innerText = "ปิด Pad";
+    }
+
+    function stopPadSynth() {
+      if (!isPadPlaying || !padGainNode) return;
+      padGainNode.gain.setValueAtTime(padGainNode.gain.value, audioCtx.currentTime);
+      padGainNode.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 1.5);
+
+      setTimeout(() => {
+        padOscillators.forEach(osc => osc.stop());
+        padOscillators = [];
+        isPadPlaying = false;
+        const btn = document.getElementById('togglePadBtn');
+        btn.className = "bg-slate-700 active:bg-slate-600 text-slate-200 px-2.5 py-1 rounded font-bold transition";
+        btn.innerText = "เปิด Pad";
+      }, 1600);
+    }
+
+    // Tap Tempo
+    let tapTimes = [];
+    document.getElementById('tapTempoBtn').onclick = () => {
+      if (isTempoLocked) return;
+      const now = performance.now();
+      tapTimes.push(now);
+      if (tapTimes.length > 4) tapTimes.shift();
+
+      if (tapTimes.length >= 2) {
+        let intervals = [];
+        for (let i = 1; i < tapTimes.length; i++) intervals.push(tapTimes[i] - tapTimes[i - 1]);
+        const avg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+        let bpm = Math.round(60000 / avg);
+        bpm = Math.min(Math.max(bpm, 40), 220);
+        document.getElementById('bpmInput').value = bpm;
+        if (setlist[currentSongIndex]) {
+          setlist[currentSongIndex].bpm = bpm;
+          saveToStorage();
+          renderSetlist();
+        }
+      }
+    };
+
+    function toggleLockTempo() {
+      isTempoLocked = !isTempoLocked;
+      const bpmInput = document.getElementById('bpmInput');
+      const tapBtn = document.getElementById('tapTempoBtn');
+      const lockIcon = document.getElementById('lockIcon');
+      const lockText = document.getElementById('lockText');
+      const lockBtn = document.getElementById('lockTapBtn');
+
+      if (isTempoLocked) {
+        bpmInput.disabled = true;
+        bpmInput.classList.add('opacity-50', 'cursor-not-allowed');
+        tapBtn.disabled = true;
+        tapBtn.classList.add('opacity-50', 'pointer-events-none');
+        lockIcon.innerText = "🔒";
+        lockText.innerText = "ล็อกแล้ว";
+        lockBtn.className = "px-2 py-1.5 rounded-lg bg-amber-950/80 border border-amber-500 text-amber-300 font-bold transition flex items-center gap-1";
+      } else {
+        bpmInput.disabled = false;
+        bpmInput.classList.remove('opacity-50', 'cursor-not-allowed');
+        tapBtn.disabled = false;
+        tapBtn.classList.remove('opacity-50', 'pointer-events-none');
+        lockIcon.innerText = "🔓";
+        lockText.innerText = "ปลดล็อก";
+        lockBtn.className = "px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-300 font-bold transition flex items-center gap-1";
+      }
+    }
+
+    async function requestWakeLock() {
+      if ('wakeLock' in navigator) {
+        try {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          document.getElementById('wakeLockBadge').classList.remove('hidden');
+        } catch (err) {}
+      }
+    }
+
+    function releaseWakeLock() {
+      if (wakeLockSentinel) {
+        wakeLockSentinel.release().then(() => {
+          wakeLockSentinel = null;
+          document.getElementById('wakeLockBadge').classList.add('hidden');
+        });
+      }
+    }
+
+    // Export WAV Track
+    async function renderAudioWAVWithVoice() {
+      const curSong = setlist[currentSongIndex];
+      if (!curSong || !curSong.sections.length) return alert('ไม่มีโครงสร้างเพลงให้ Render');
+
+      const btn = document.getElementById('renderWavBtn');
+      const originalText = btn.innerHTML;
+      btn.innerHTML = `<span>⏳</span> กำลังเรนเดอร์...`;
+      btn.classList.add('opacity-50', 'pointer-events-none');
+
+      try {
+        const bpm = curSong.bpm || 72;
+        const secondsPerBeat = 60.0 / bpm;
+        const totalBars = curSong.sections.reduce((acc, s) => acc + s.bars, 0);
+        const beatsPerBar = getBeatsPerBar(curSong);
+        const totalDuration = (totalBars * beatsPerBar * secondsPerBeat) + 2.5;
+        const sampleRate = 44100;
+
+        const offlineCtx = new OfflineAudioContext(2, sampleRate * totalDuration, sampleRate);
+        let scheduleTime = 0.5;
+
+        for (let sIdx = 0; sIdx < curSong.sections.length; sIdx++) {
+          const sec = curSong.sections[sIdx];
+          for (let b = 1; b <= sec.bars; b++) {
+            for (let beat = 1; beat <= beatsPerBar; beat++) {
+              const isAccent = (beat === 1);
+              const clickOsc = offlineCtx.createOscillator();
+              const clickGain = offlineCtx.createGain();
+              const clickPanner = offlineCtx.createStereoPanner();
+
+              clickOsc.type = 'sine';
+              clickOsc.frequency.setValueAtTime(isAccent ? 2200 : 1200, scheduleTime);
+              clickGain.gain.setValueAtTime(0.8, scheduleTime);
+              clickGain.gain.exponentialRampToValueAtTime(0.001, scheduleTime + 0.04);
+              clickPanner.pan.setValueAtTime(-1.0, scheduleTime);
+
+              clickOsc.connect(clickGain);
+              clickGain.connect(clickPanner);
+              clickPanner.connect(offlineCtx.destination);
+
+              clickOsc.start(scheduleTime);
+              clickOsc.stop(scheduleTime + 0.045);
+              scheduleTime += secondsPerBeat;
+            }
+          }
+        }
+
+        const renderedBuffer = await offlineCtx.startRendering();
+        const wavBlob = bufferToWaveBlob(renderedBuffer);
+
+        const url = URL.createObjectURL(wavBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${curSong.title}_Track_${bpm}BPM.wav`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        alert('เกิดข้อผิดพลาดในการ Render');
+      } finally {
+        btn.innerHTML = originalText;
+        btn.classList.remove('opacity-50', 'pointer-events-none');
+      }
+    }
+
+    function bufferToWaveBlob(abuffer) {
+      const numOfChan = abuffer.numberOfChannels;
+      const length = abuffer.length * numOfChan * 2 + 44;
+      const outBuffer = new ArrayBuffer(length);
+      const view = new DataView(outBuffer);
+      let pos = 0;
+
+      function setUint16(data) { view.setUint16(pos, data, true); pos += 2; }
+      function setUint32(data) { view.setUint32(pos, data, true); pos += 4; }
+
+      setUint32(0x46464952); setUint32(length - 8); setUint32(0x45564157);
+      setUint32(0x20746d66); setUint32(16); setUint16(1); setUint16(numOfChan);
+      setUint32(abuffer.sampleRate); setUint32(abuffer.sampleRate * 2 * numOfChan);
+      setUint16(numOfChan * 2); setUint16(16); setUint32(0x61746164); setUint32(length - pos - 4);
+
+      const channels = [];
+      for (let i = 0; i < numOfChan; i++) channels.push(abuffer.getChannelData(i));
+
+      let offset = 0;
+      while (pos < length) {
+        for (let i = 0; i < numOfChan; i++) {
+          let sample = Math.max(-1, Math.min(1, channels[i][offset]));
+          sample = (sample < 0 ? sample * 0x8000 : sample * 0x7FFF);
+          view.setInt16(pos, sample, true);
+          pos += 2;
+        }
+        offset++;
+      }
+      return new Blob([outBuffer], { type: "audio/wav" });
+    }
+
+    document.getElementById('importCuesBtn').addEventListener('click', () => {
+      document.getElementById('cueFilesInput').click();
+    });
+    document.getElementById('cueFilesInput').addEventListener('change', async (e) => {
+      await importCueFiles(e.target.files);
+      e.target.value = '';
+    });
+
+    document.getElementById('playBtn').onclick = startPlayback;
+    document.getElementById('stopBtn').onclick = stopPlayback;
+    document.getElementById('bpmInput').onchange = (e) => {
+      if (setlist[currentSongIndex]) {
+        setlist[currentSongIndex].bpm = parseInt(e.target.value) || 72;
+        saveToStorage();
+      }
+    };
+    document.getElementById('timeSignatureSelect').onchange = (e) => {
+      if (setlist[currentSongIndex]) {
+        setlist[currentSongIndex].timeSignature = e.target.value;
+        saveToStorage();
+        ensureBeatIndicators();
+        resetBeatUI();
+      }
+    };
+
+    // Render เริ่มต้น
+    renderSetlist();
+    renderTimeline();
+    ensureBeatIndicators();
+    updateUI(1);
+
+    // ปลดล็อกระบบเสียงเมื่อแตะหน้าจอครั้งแรก
+    // Audio loads after WAV import or when playback is started.
+
+  </script>
+
+  <footer class="px-4 py-3 text-center text-[10px] text-slate-500 border-t border-slate-800">
+    PROFESSIONAL LIVE WORSHIP CONTROL • สำรอง Setlist และคลังเพลงเป็น JSON เป็นประจำ
+  </footer>
+
+<script>
+  // Offline-first: cache the app shell after the first successful online visit.
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js")
+        .catch(err => console.warn("Offline mode registration failed:", err));
+    });
+  }
+</script>
+
+
+<section id="stageView" class="hidden fixed inset-0 z-[100] bg-[#0b1020] text-white overflow-y-auto">
+ <div class="sticky top-0 z-10 bg-slate-800/95 border-b border-slate-700 px-4 py-2 flex items-center justify-between gap-3">
+  <div class="flex items-center gap-2 min-w-0"><span id="stageTopSong" class="font-black text-amber-300 truncate">—</span><span id="stageTopBpm" class="text-xs bg-slate-700 px-2 py-1 rounded-md">— BPM</span></div>
+  <button onclick="closeStageView()" class="bg-slate-600 px-3 py-2 rounded-lg text-xs font-bold">⚙ ออกจาก Stage View</button>
+ </div>
+ <div class="max-w-6xl mx-auto px-4 py-6 md:py-10">
+  <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 border-b border-slate-700 pb-5 mb-8">
+   <div><div class="text-xs tracking-widest text-slate-400 font-bold mb-2">กำลังเล่นเพลง (LIVE ON STAGE)</div><h1 id="stageSongTitle" class="text-4xl md:text-5xl font-black">—</h1></div>
+   <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex gap-6 justify-center">
+    <div class="text-center"><div class="text-[10px] text-slate-400">เพลงนี้</div><div id="stageSongTimer" class="text-2xl font-black font-mono text-amber-300">00:00</div></div>
+    <div class="w-px bg-slate-700"></div>
+    <div class="text-center"><div class="text-[10px] text-slate-400">รวมรอบนมัสการ</div><div id="stageTotalTimer" class="text-2xl font-black font-mono text-sky-300">00:00</div></div>
+   </div>
+  </div>
+  <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mb-10">
+   <div class="md:col-span-7 bg-slate-950 border-2 border-amber-500/70 rounded-3xl min-h-[190px] p-6 flex flex-col justify-between">
+    <div class="flex items-center justify-between gap-3"><div class="flex items-center gap-3 text-amber-300 font-black"><span id="stageLiveDot" class="w-3 h-3 rounded-full bg-slate-700"></span>ท่อนปัจจุบัน (NOW)</div><div id="stageBarCount" class="bg-slate-800 rounded-xl px-4 py-2 text-2xl font-black font-mono">0 / 0</div></div>
+    <div id="stageSectionName" class="text-4xl md:text-5xl font-black text-amber-300 mt-6">—</div><div id="stageCueName" class="text-sm text-slate-400 mt-2">คิวเสียง: —</div>
+   </div>
+   <div class="md:col-span-5 bg-slate-950 border border-slate-800 rounded-3xl min-h-[190px] p-6"><div class="text-sky-300 font-black text-sm mb-3">ท่อนถัดไป (NEXT)</div><div id="stageNextSection" class="text-4xl md:text-5xl font-black text-sky-200">—</div><div class="border-t border-slate-800 mt-5 pt-4 text-sm text-slate-400">คิวเสียงไทย: <span id="stageNextCue">—</span></div></div>
+  </div>
+  <div id="stageBeatPads" class="grid grid-cols-4 gap-3 md:gap-6 mb-8"></div>
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+   <button onclick="startPlayback()" class="bg-emerald-600 rounded-2xl py-5 font-black text-lg">▶ เริ่มเล่น</button>
+   <button onclick="stopPlayback()" class="bg-rose-700 rounded-2xl py-5 font-black text-lg">⏹ หยุด</button>
+   <button onclick="toggleRepeatSection()" class="bg-slate-700 rounded-2xl py-5 font-black text-lg">🔁 วนท่อนเดิม</button>
+   <button onclick="toggleFreePraiseMode()" class="bg-slate-700 rounded-2xl py-5 font-black text-lg">🕊 Free Praise</button>
+   <button onclick="triggerNextSongAction()" class="col-span-2 md:col-span-1 bg-indigo-700 rounded-2xl py-5 font-black text-lg">⏭ เพลงถัดไป</button>
+  </div>
+ </div>
+</section>
+
+</body>
+</html>
